@@ -10,7 +10,7 @@ const FALLBACK_PROJECTS = [
     id: 'sudoku',
     name: '数独工具箱',
     path: './sudoku/',
-    version: 'v1.4.0',
+    version: 'v1.0.0',
     description:
       '集数独题下载（A4 紧凑排版、支持「下载答案页」开关）、数独在线玩（计时/暂停/分享链接）与数独求解器（含数字键盘与 V1 浏览器端图片 OCR 识题）于一体的纯前端学习工具。',
     highlights: [
