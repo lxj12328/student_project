@@ -1,0 +1,192 @@
+<!--
+  功能介绍：主项目门户页面（Student Project Portal），采用面向学生的 Claymorphism 轻拟物校园学习空间视觉设计。
+  集中展示本仓库下所有相互独立的子项目工具，支持关键词实时搜索与分类标签筛选，点击卡片即可一键跳转到对应子项目。
+  使用方法：通过根目录执行 npm run build 生成脱敏的 dist/ 部署到 Cloudflare Pages，或在本地预览后点击任意学习工具卡片进入。
+  每次新增子项目时，只需在 portal/projects.json 与 build.mjs 中登记即可自动出现在本页面中。
+-->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Project 校园工具空间 — 独立学习与思维训练工具集</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./portal/style.css" />
+</head>
+<body>
+  <header class="top-nav">
+    <div class="container nav-inner">
+      <div class="brand-lockup">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+            <path d="M6 12v5c3 3 9 3 12 0v-5" />
+          </svg>
+        </div>
+        <div>
+          <span class="brand-name">Student Project</span>
+          <span class="brand-sub">校园实用学习工具空间</span>
+        </div>
+      </div>
+
+      <div class="nav-badges">
+        <span class="nav-pill">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          </svg>
+          纯本地零隐私上传
+        </span>
+        <span class="nav-pill nav-pill-accent">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+          极简清爽 · 专注学习
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-shell">
+    <!-- Hero Showcase -->
+    <section class="hero-card" aria-label="站点介绍">
+      <div class="hero-copy">
+        <span class="hero-eyebrow">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+          </svg>
+          专为学生与自学者打造的纯净工具集
+        </span>
+        <h1>让每一次思考与练习，更专注、更好玩</h1>
+        <p class="hero-desc">
+          所有子项目均采用纯前端独立架构，无需注册登录，不收集任何个人数据。打开浏览器即可打印练习题单、在线挑战或辅助解题。
+        </p>
+
+        <div class="hero-stats">
+          <div class="stat-chip">
+            <strong id="projectCount">1</strong>
+            <span>已上线学习工具</span>
+          </div>
+          <div class="stat-chip">
+            <strong>4 种</strong>
+            <span>数独规格全覆盖</span>
+          </div>
+          <div class="stat-chip">
+            <strong>100%</strong>
+            <span>浏览器本地计算</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="clay-widget">
+          <div class="widget-header">
+            <span class="dot dot-red"></span>
+            <span class="dot dot-amber"></span>
+            <span class="dot dot-green"></span>
+            <span class="widget-title">今日思维热身 · 3×3</span>
+          </div>
+          <div class="mini-sudoku">
+            <span class="ms-cell filled">8</span>
+            <span class="ms-cell">1</span>
+            <span class="ms-cell accent">6</span>
+            <span class="ms-cell">3</span>
+            <span class="ms-cell filled">5</span>
+            <span class="ms-cell">7</span>
+            <span class="ms-cell accent">4</span>
+            <span class="ms-cell">9</span>
+            <span class="ms-cell filled">2</span>
+          </div>
+          <div class="widget-footer">
+            <span>纯前端 · 秒开即用</span>
+            <span class="widget-tag">Cloudflare Pages</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Search & Category Filter Bar -->
+    <section class="filter-bar" aria-label="工具搜索与筛选">
+      <div class="search-wrap">
+        <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          id="projectSearch"
+          type="search"
+          placeholder="搜索子项目名称、功能或标签…"
+          aria-label="搜索子项目"
+        />
+      </div>
+
+      <div id="categoryFilters" class="category-pills" role="group" aria-label="按分类筛选">
+        <button class="cat-pill active" data-category="all" type="button">全部工具</button>
+        <button class="cat-pill" data-category="数学思维" type="button">数学思维</button>
+        <button class="cat-pill" data-category="打印练习" type="button">打印练习</button>
+        <button class="cat-pill" data-category="在线挑战" type="button">在线挑战</button>
+        <button class="cat-pill" data-category="识题求解" type="button">识题求解</button>
+      </div>
+    </section>
+
+    <!-- Subprojects Grid -->
+    <section aria-label="子项目列表">
+      <div id="projectGrid" class="project-grid" aria-live="polite"></div>
+      <p id="emptyState" class="empty-state" hidden>
+        未找到匹配的学习工具，请尝试切换分类或更换搜索关键词。
+      </p>
+    </section>
+
+    <!-- Learning Benefits Showcase -->
+    <section class="benefits-section" aria-label="平台特色">
+      <h2 class="section-heading">为什么选择 Student Project 工具空间？</h2>
+      <div class="benefits-grid">
+        <article class="benefit-card">
+          <div class="benefit-icon icon-indigo" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="6 9 6 2 18 2 18 9" />
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <rect x="6" y="14" width="12" height="8" />
+            </svg>
+          </div>
+          <h3>A4 专业打印排版</h3>
+          <p>题单排版专为纸质练习优化，紧凑布局节省纸张，支持一键附加参考答案页。</p>
+        </article>
+
+        <article class="benefit-card">
+          <div class="benefit-icon icon-orange" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+          </div>
+          <h3>纯本地隐私零上传</h3>
+          <p>题目生成、求解器与图片 OCR 识题均在浏览器本地完成，不上传照片或答题记录。</p>
+        </article>
+
+        <article class="benefit-card">
+          <div class="benefit-icon icon-teal" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+              <line x1="8" y1="21" x2="16" y2="21" />
+              <line x1="12" y1="17" x2="12" y2="21" />
+            </svg>
+          </div>
+          <h3>独立扩展 · 多端适配</h3>
+          <p>每个工具独立目录运行，自适应电脑、平板与手机屏幕，随用随走不打扰。</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="portal-footer">
+    <div class="container footer-inner">
+      <span>Student Project 校园实用工具空间 · 纯前端静态架构</span>
+      <span>支持 Cloudflare Pages 一键部署</span>
+    </div>
+  </footer>
+
+  <script src="./portal/app.js"></script>
+</body>
+</html>
