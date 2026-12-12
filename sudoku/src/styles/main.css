@@ -705,6 +705,16 @@ textarea {
   cursor: pointer;
 }
 
+.header-fields-box {
+  background: var(--color-bg);
+  border: 2px solid var(--color-border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .ocr-upload-row {
   display: flex;
   flex-wrap: wrap;

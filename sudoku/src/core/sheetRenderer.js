@@ -25,14 +25,45 @@ export function renderSheetCanvas(puzzles, options) {
   ctx.fillStyle = '#111827';
   ctx.font = 'bold 32px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
   const titleSuffix = options.isAnswerSheet ? '（参考答案）' : '';
-  ctx.fillText(`${options.title || '数独练习题单'}${titleSuffix}`, marginX, topY + 26);
+  const titleText = `${options.title || '数独练习题单'}${titleSuffix}`;
+  ctx.fillText(titleText, marginX, topY + 26);
 
   if (options.showNameLine && !options.isAnswerSheet) {
-    ctx.font = '20px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+    const fields = Array.isArray(options.headerFields) && options.headerFields.length > 0
+      ? options.headerFields.slice(0, 4)
+      : ['姓名', '日期'];
+
+    const titleW = ctx.measureText(titleText).width;
+    const rightEdge = width - marginX;
+    const availRightW = Math.max(220, rightEdge - (marginX + titleW + 28));
+    const fontSize = fields.length >= 3 ? 18 : 20;
+    ctx.font = `${fontSize}px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`;
     ctx.fillStyle = '#374151';
-    ctx.textAlign = 'right';
-    ctx.fillText('姓名：________________   日期：__________', width - marginX, topY + 26);
-    ctx.textAlign = 'left';
+
+    const itemGap = fields.length >= 3 ? 18 : 24;
+    const labels = fields.map((f) => `${f}：`);
+    const labelWidths = labels.map((lbl) => ctx.measureText(lbl).width);
+    const totalLabelW = labelWidths.reduce((a, b) => a + b, 0);
+    const totalGaps = Math.max(0, fields.length - 1) * itemGap;
+    const rawLineW = Math.floor((availRightW - totalLabelW - totalGaps) / fields.length);
+    const lineW = Math.max(58, Math.min(180, rawLineW));
+
+    const totalUsedW = totalLabelW + totalGaps + fields.length * lineW;
+    let cursorX = Math.max(marginX + titleW + 24, rightEdge - totalUsedW);
+    const baselineY = topY + 26;
+
+    ctx.strokeStyle = '#4b5563';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < fields.length; i++) {
+      ctx.fillText(labels[i], cursorX, baselineY);
+      const lineStartX = cursorX + labelWidths[i];
+      const lineEndX = Math.min(rightEdge, lineStartX + lineW);
+      ctx.beginPath();
+      ctx.moveTo(lineStartX, baselineY + 4);
+      ctx.lineTo(lineEndX, baselineY + 4);
+      ctx.stroke();
+      cursorX = lineEndX + itemGap;
+    }
   }
 
   ctx.strokeStyle = '#d1d5db';

@@ -132,6 +132,7 @@ export function mountDownloadView(container, getSettings) {
       renderSheetCanvas(pageItems, {
         title: settings.sheetTitle,
         showNameLine: settings.showNameLine,
+        headerFields: settings.headerFields,
         countPerPage,
         isAnswerSheet: false,
         pageIndex: idx + 1,
@@ -291,28 +292,59 @@ export function mountDownloadView(container, getSettings) {
     batchDownload(answerCanvases, '-answer');
   });
 
-  printBtn.addEventListener('click', () => {
+  printBtn.addEventListener('click', async () => {
     const printArea = document.getElementById('printArea');
     if (!printArea || puzzleCanvases.length === 0) return;
-    printArea.innerHTML = '';
 
-    puzzleCanvases.forEach((canvas) => {
-      const img = document.createElement('img');
-      img.src = canvas.toDataURL('image/png');
-      img.className = 'print-sheet-img';
-      printArea.appendChild(img);
-    });
+    const prevText = printBtn.textContent;
+    printBtn.disabled = true;
+    printBtn.textContent = '准备打印…';
 
-    if (includeAnswerSheet && answerCanvases.length > 0) {
-      answerCanvases.forEach((canvas) => {
+    try {
+      printArea.innerHTML = '';
+      const imgs = [];
+
+      const appendCanvasImg = (canvas) => {
         const img = document.createElement('img');
         img.src = canvas.toDataURL('image/png');
         img.className = 'print-sheet-img';
         printArea.appendChild(img);
-      });
-    }
+        imgs.push(img);
+      };
 
-    window.print();
+      puzzleCanvases.forEach(appendCanvasImg);
+      if (includeAnswerSheet && answerCanvases.length > 0) {
+        answerCanvases.forEach(appendCanvasImg);
+      }
+
+      // 等待所有页面图片完成加载与异步解码，防止多页打印出现除第 1 页外空白
+      await Promise.all(
+        imgs.map(async (img) => {
+          if (!img.complete) {
+            await new Promise((resolve) => {
+              img.addEventListener('load', resolve, { once: true });
+              img.addEventListener('error', resolve, { once: true });
+            });
+          }
+          if (typeof img.decode === 'function') {
+            try {
+              await img.decode();
+            } catch {
+              // ignore decode rejection if already loaded
+            }
+          }
+        })
+      );
+
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve))
+      );
+
+      window.print();
+    } finally {
+      printBtn.disabled = false;
+      printBtn.textContent = prevText;
+    }
   });
 
   regenerate();
