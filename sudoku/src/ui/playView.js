@@ -8,10 +8,12 @@ import {
   DIFFICULTY_META,
   GRID_SPECS,
   decodePuzzle,
-  encodePuzzle,
+  decodeShortShare,
+  encodeShortShare,
   findConflicts,
   generatePuzzle,
   isGridSolved,
+  randomSeedCode,
   solveSudoku,
 } from '../core/sudokuEngine.js';
 
@@ -22,10 +24,11 @@ function formatElapsed(seconds) {
   return `${h}:${m}:${s}`;
 }
 
-export function mountPlayView(container, getSettings, initialEncoded) {
+export function mountPlayView(container, getSettings, initialShare) {
   const initSettings = getSettings();
   let size = initSettings.defaultSize;
   let difficulty = initSettings.defaultDifficulty;
+  let currentSeed = randomSeedCode();
   let clues = [];
   let userGrid = [];
   let solution = [];
@@ -127,11 +130,14 @@ export function mountPlayView(container, getSettings, initialEncoded) {
     }, 1000);
   }
 
-  function updateShareUrl() {
-    const encoded = encodePuzzle(size, clues);
+  function updateShareUrl(shortCode) {
     const url = new URL(window.location.href);
-    url.searchParams.set('mode', 'play');
-    url.searchParams.set('p', encoded);
+    url.search = '';
+    if (shortCode) {
+      url.searchParams.set('s', shortCode);
+    } else {
+      url.searchParams.set('s', encodeShortShare(size, difficulty, currentSeed));
+    }
     shareUrlEl.value = url.toString();
   }
 
@@ -202,7 +208,8 @@ export function mountPlayView(container, getSettings, initialEncoded) {
   }
 
   function loadNewGame() {
-    const generated = generatePuzzle(size, difficulty);
+    currentSeed = randomSeedCode();
+    const generated = generatePuzzle(size, difficulty, currentSeed);
     clues = [...generated.puzzle];
     userGrid = [...generated.puzzle];
     solution = [...generated.solution];
@@ -220,8 +227,36 @@ export function mountPlayView(container, getSettings, initialEncoded) {
     startTimer();
   }
 
-  function loadFromEncoded(encoded) {
-    const decoded = decodePuzzle(encoded);
+  function loadFromShare(share) {
+    if (!share) return false;
+    if (share.type === 'short') {
+      const parsed = decodeShortShare(share.value);
+      if (!parsed) return false;
+      size = parsed.size;
+      difficulty = parsed.difficulty;
+      currentSeed = parsed.seedCode;
+      sizeEl.value = String(size);
+      diffEl.value = difficulty;
+      const generated = generatePuzzle(size, difficulty, currentSeed);
+      clues = [...generated.puzzle];
+      userGrid = [...generated.puzzle];
+      solution = [...generated.solution];
+      selectedIdx = userGrid.findIndex((v) => v === 0);
+      elapsed = 0;
+      paused = false;
+      wrongCells.clear();
+      pauseMaskEl.hidden = true;
+      pauseBtn.textContent = '暂停';
+      timerEl.textContent = '00:00:00';
+      setFeedback('已通过短链接载入题目。', 'info');
+      updateShareUrl();
+      renderNumPad();
+      renderBoard();
+      startTimer();
+      return true;
+    }
+
+    const decoded = decodePuzzle(share.value);
     if (!decoded) return false;
     const solved = solveSudoku(decoded.puzzle, decoded.size, 1, false);
     if (solved.solutions.length === 0) return false;
@@ -238,7 +273,7 @@ export function mountPlayView(container, getSettings, initialEncoded) {
     pauseBtn.textContent = '暂停';
     timerEl.textContent = '00:00:00';
     setFeedback('已从分享链接载入题目。', 'info');
-    updateShareUrl();
+    shareUrlEl.value = window.location.href;
     renderNumPad();
     renderBoard();
     startTimer();
@@ -344,7 +379,7 @@ export function mountPlayView(container, getSettings, initialEncoded) {
     }
   });
 
-  if (!initialEncoded || !loadFromEncoded(initialEncoded)) {
+  if (!initialShare || !loadFromShare(initialShare)) {
     loadNewGame();
   }
 

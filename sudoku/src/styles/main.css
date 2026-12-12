@@ -317,6 +317,21 @@ body {
 }
 
 /* Sheets Preview */
+.pager-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 18px;
+  padding: 12px 18px;
+}
+
+.page-indicator {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--color-primary);
+}
+
 .sheets-preview {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));

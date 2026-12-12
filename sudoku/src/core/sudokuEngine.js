@@ -27,10 +27,47 @@ const TARGET_CLUES = {
   9: { easy: 42, medium: 34, hard: 28, extreme: 22, expert: 18 },
 };
 
-function shuffle(arr) {
+const DIFF_BY_LEVEL = {
+  1: 'easy',
+  2: 'medium',
+  3: 'hard',
+  4: 'extreme',
+  5: 'expert',
+};
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function randomSeedCode() {
+  return Math.floor(Math.random() * 1679616)
+    .toString(36)
+    .padStart(4, '0');
+}
+
+function seedCodeToInt(code) {
+  const normalized = String(code).toLowerCase().trim();
+  const parsed = parseInt(normalized, 36);
+  if (Number.isFinite(parsed) && parsed >= 0) return parsed + 1337;
+  let h = 2166136261;
+  for (let i = 0; i < normalized.length; i++) {
+    h ^= normalized.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function shuffle(arr, rng = Math.random) {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
@@ -123,7 +160,13 @@ function getCandidates(grid, idx, size) {
   return candidates;
 }
 
-export function solveSudoku(inputGrid, size, maxSolutions = 2, randomize = false) {
+export function solveSudoku(
+  inputGrid,
+  size,
+  maxSolutions = 2,
+  randomize = false,
+  rng = Math.random
+) {
   const total = size * size;
   if (inputGrid.length !== total) {
     return {
@@ -181,7 +224,7 @@ export function solveSudoku(inputGrid, size, maxSolutions = 2, randomize = false
       return;
     }
 
-    const ordered = randomize ? shuffle(bestCandidates) : bestCandidates;
+    const ordered = randomize ? shuffle(bestCandidates, rng) : bestCandidates;
     for (const num of ordered) {
       grid[bestIdx] = num;
       backtrack();
@@ -216,9 +259,9 @@ export function solveSudoku(inputGrid, size, maxSolutions = 2, randomize = false
   };
 }
 
-export function generateSolution(size) {
+export function generateSolution(size, rng = Math.random) {
   const empty = new Array(size * size).fill(0);
-  const res = solveSudoku(empty, size, 1, true);
+  const res = solveSudoku(empty, size, 1, true, rng);
   return res.solutions[0];
 }
 
@@ -348,12 +391,15 @@ export function evaluatePuzzleDifficulty(inputGrid, size) {
   return { clues, nakedSingles, hiddenSingles, guesses, backtracks, score };
 }
 
-function createSingleCandidate(size, difficulty) {
-  const solution = generateSolution(size);
+function createSingleCandidate(size, difficulty, rng = Math.random) {
+  const solution = generateSolution(size, rng);
   const puzzle = [...solution];
   const targetClues = TARGET_CLUES[size][difficulty];
 
-  const indices = shuffle(Array.from({ length: size * size }, (_, idx) => idx));
+  const indices = shuffle(
+    Array.from({ length: size * size }, (_, idx) => idx),
+    rng
+  );
   let remaining = size * size;
 
   for (const idx of indices) {
@@ -371,21 +417,27 @@ function createSingleCandidate(size, difficulty) {
   return { size, difficulty, puzzle, solution };
 }
 
-export function generatePuzzle(size, difficulty) {
+export function generatePuzzle(size, difficulty, seedCode) {
+  const rng = seedCode ? mulberry32(seedCodeToInt(seedCode)) : Math.random;
+
   if (difficulty !== 'extreme' && difficulty !== 'expert') {
-    return createSingleCandidate(size, difficulty);
+    return createSingleCandidate(size, difficulty, rng);
   }
 
-  const maxCandidates = difficulty === 'expert' ? 6 : 4;
-  const budgetMs = size === 9 ? 75 : 40;
-  const startTime = Date.now();
+  const maxCandidates =
+    size === 9
+      ? difficulty === 'expert'
+        ? 4
+        : 3
+      : difficulty === 'expert'
+      ? 6
+      : 4;
 
-  let best = createSingleCandidate(size, difficulty);
+  let best = createSingleCandidate(size, difficulty, rng);
   let bestEval = evaluatePuzzleDifficulty(best.puzzle, size);
 
   for (let i = 1; i < maxCandidates; i++) {
-    if (Date.now() - startTime > budgetMs) break;
-    const cand = createSingleCandidate(size, difficulty);
+    const cand = createSingleCandidate(size, difficulty, rng);
     const candEval = evaluatePuzzleDifficulty(cand.puzzle, size);
     if (
       candEval.score > bestEval.score ||
@@ -397,6 +449,25 @@ export function generatePuzzle(size, difficulty) {
   }
 
   return best;
+}
+
+export function encodeShortShare(size, difficulty, seedCode) {
+  const level = DIFFICULTY_META[difficulty]?.level ?? 2;
+  return `${size}${level}${String(seedCode).toLowerCase()}`;
+}
+
+export function decodeShortShare(code) {
+  const match = /^([4689])([1-5])([0-9a-z]{2,8})$/i.exec(String(code).trim());
+  if (!match) return null;
+  const size = Number(match[1]);
+  const level = Number(match[2]);
+  const difficulty = DIFF_BY_LEVEL[level];
+  if (!difficulty) return null;
+  return {
+    size,
+    difficulty,
+    seedCode: match[3].toLowerCase(),
+  };
 }
 
 export function encodePuzzle(size, puzzle) {

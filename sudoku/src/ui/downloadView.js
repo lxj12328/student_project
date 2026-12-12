@@ -1,7 +1,7 @@
 /**
- * 功能介绍：「数独题下载」视图模块，支持 4x4/6x6/8x8/9x9 规格、5 级难度、每页 4 题或 9 题排版。
- * 内置「下载答案页」开关，开启后同步渲染参考答案页并支持单独下载答案 PNG 或一并打印。
- * 使用方法：由 main.js 挂载到 #view-download，用户可调整参数后点击「换题」「打印」或「下载 PNG」。
+ * 功能介绍：「数独题下载」视图模块，支持 4x4/6x6/8x8/9x9 规格、5 级难度、每页 4 题或 9 题，以及一次生成多张 A4 纸（1–10 页）。
+ * 内置「下载答案页」开关，支持翻页预览、一键打印全套多页 A4 题单与答案页，以及单页或批量下载 PNG 图片。
+ * 使用方法：由 main.js 挂载到 #view-download，调整规格/难度/页数后点击「换题」「打印」或「下载 PNG」。
  */
 
 import { DIFFICULTY_META, GRID_SPECS, generatePuzzle } from '../core/sudokuEngine.js';
@@ -12,10 +12,12 @@ export function mountDownloadView(container, getSettings) {
   let size = initial.defaultSize;
   let difficulty = initial.defaultDifficulty;
   let countPerPage = 4;
+  let pageCount = 1;
+  let currentPage = 0;
   let includeAnswerSheet = initial.includeAnswerSheet;
-  let puzzles = [];
-  let puzzleCanvas = null;
-  let answerCanvas = null;
+  let pagesPuzzles = [];
+  let puzzleCanvases = [];
+  let answerCanvases = [];
 
   container.innerHTML = `
     <div class="card toolbar-card no-print">
@@ -46,6 +48,17 @@ export function mountDownloadView(container, getSettings) {
           </select>
         </label>
 
+        <label class="field">
+          <span>页数</span>
+          <select id="dlPages">
+            <option value="1">1 页</option>
+            <option value="2">2 页</option>
+            <option value="3">3 页</option>
+            <option value="5">5 页</option>
+            <option value="10">10 页</option>
+          </select>
+        </label>
+
         <label class="toggle-field" title="开启后同步生成对应的参考答案页，方便练习后核对答案">
           <input id="dlIncludeAnswer" type="checkbox" />
           <span>下载答案页</span>
@@ -54,10 +67,18 @@ export function mountDownloadView(container, getSettings) {
 
       <div class="actions-row">
         <button id="dlRegenerate" class="btn btn-secondary" type="button">换题</button>
-        <button id="dlPrint" class="btn btn-secondary" type="button">打印</button>
+        <button id="dlPrint" class="btn btn-secondary" type="button">打印全部</button>
         <button id="dlDownloadPuzzle" class="btn btn-primary" type="button">下载题目 PNG</button>
+        <button id="dlDownloadAllPuzzles" class="btn btn-primary" type="button" hidden>下载全部题目</button>
         <button id="dlDownloadAnswer" class="btn btn-accent" type="button" hidden>下载答案 PNG</button>
+        <button id="dlDownloadAllAnswers" class="btn btn-accent" type="button" hidden>下载全部答案</button>
       </div>
+    </div>
+
+    <div id="dlPagerBar" class="card pager-bar no-print" hidden>
+      <button id="dlPrevPage" class="btn btn-outline btn-sm" type="button">← 上一页</button>
+      <span id="dlPageIndicator" class="page-indicator">第 1 / 1 页</span>
+      <button id="dlNextPage" class="btn btn-outline btn-sm" type="button">下一页 →</button>
     </div>
 
     <div class="sheets-preview no-print">
@@ -82,11 +103,18 @@ export function mountDownloadView(container, getSettings) {
   const sizeEl = container.querySelector('#dlSize');
   const diffEl = container.querySelector('#dlDifficulty');
   const countEl = container.querySelector('#dlCount');
+  const pagesEl = container.querySelector('#dlPages');
   const answerToggleEl = container.querySelector('#dlIncludeAnswer');
   const regenBtn = container.querySelector('#dlRegenerate');
   const printBtn = container.querySelector('#dlPrint');
   const dlPuzzleBtn = container.querySelector('#dlDownloadPuzzle');
+  const dlAllPuzzlesBtn = container.querySelector('#dlDownloadAllPuzzles');
   const dlAnswerBtn = container.querySelector('#dlDownloadAnswer');
+  const dlAllAnswersBtn = container.querySelector('#dlDownloadAllAnswers');
+  const pagerBar = container.querySelector('#dlPagerBar');
+  const prevPageBtn = container.querySelector('#dlPrevPage');
+  const nextPageBtn = container.querySelector('#dlNextPage');
+  const pageIndicator = container.querySelector('#dlPageIndicator');
   const puzzlePreview = container.querySelector('#dlPuzzlePreview');
   const answerPreview = container.querySelector('#dlAnswerPreview');
   const answerCard = container.querySelector('#dlAnswerCard');
@@ -95,52 +123,104 @@ export function mountDownloadView(container, getSettings) {
   sizeEl.value = String(size);
   diffEl.value = difficulty;
   countEl.value = String(countPerPage);
+  pagesEl.value = String(pageCount);
   answerToggleEl.checked = includeAnswerSheet;
 
-  function renderSheetsOnly() {
+  function renderAllCanvases() {
     const settings = getSettings();
-    puzzleCanvas = renderSheetCanvas(puzzles, {
-      title: settings.sheetTitle,
-      showNameLine: settings.showNameLine,
-      countPerPage,
-      isAnswerSheet: false,
-    });
-    puzzlePreview.innerHTML = '';
-    const pImg = document.createElement('img');
-    pImg.alt = '数独题目页预览';
-    pImg.src = puzzleCanvas.toDataURL('image/png');
-    puzzlePreview.appendChild(pImg);
-
-    dlAnswerBtn.hidden = !includeAnswerSheet;
-    answerCard.hidden = !includeAnswerSheet;
+    puzzleCanvases = pagesPuzzles.map((pageItems, idx) =>
+      renderSheetCanvas(pageItems, {
+        title: settings.sheetTitle,
+        showNameLine: settings.showNameLine,
+        countPerPage,
+        isAnswerSheet: false,
+        pageIndex: idx + 1,
+        totalPages: pageCount,
+        startQuestionIndex: idx * countPerPage + 1,
+      })
+    );
 
     if (includeAnswerSheet) {
-      answerCanvas = renderSheetCanvas(puzzles, {
-        title: settings.sheetTitle,
-        showNameLine: false,
-        countPerPage,
-        isAnswerSheet: true,
-      });
-      answerPreview.innerHTML = '';
+      answerCanvases = pagesPuzzles.map((pageItems, idx) =>
+        renderSheetCanvas(pageItems, {
+          title: settings.sheetTitle,
+          showNameLine: false,
+          countPerPage,
+          isAnswerSheet: true,
+          pageIndex: idx + 1,
+          totalPages: pageCount,
+          startQuestionIndex: idx * countPerPage + 1,
+        })
+      );
+    } else {
+      answerCanvases = [];
+    }
+  }
+
+  function renderVisiblePage() {
+    if (currentPage >= pageCount) currentPage = pageCount - 1;
+    if (currentPage < 0) currentPage = 0;
+
+    const pCanvas = puzzleCanvases[currentPage];
+    puzzlePreview.innerHTML = '';
+    if (pCanvas) {
+      const pImg = document.createElement('img');
+      pImg.alt = '数独题目页预览';
+      pImg.src = pCanvas.toDataURL('image/png');
+      puzzlePreview.appendChild(pImg);
+    }
+
+    answerCard.hidden = !includeAnswerSheet;
+    answerPreview.innerHTML = '';
+    if (includeAnswerSheet && answerCanvases[currentPage]) {
       const aImg = document.createElement('img');
       aImg.alt = '数独答案页预览';
-      aImg.src = answerCanvas.toDataURL('image/png');
+      aImg.src = answerCanvases[currentPage].toDataURL('image/png');
       answerPreview.appendChild(aImg);
-    } else {
-      answerCanvas = null;
-      answerPreview.innerHTML = '';
     }
+
+    const isMulti = pageCount > 1;
+    pagerBar.hidden = !isMulti;
+    pageIndicator.textContent = `第 ${currentPage + 1} / ${pageCount} 页`;
+    prevPageBtn.disabled = currentPage === 0;
+    nextPageBtn.disabled = currentPage === pageCount - 1;
+
+    dlPuzzleBtn.textContent = isMulti ? '下载本页题目' : '下载题目 PNG';
+    dlAllPuzzlesBtn.hidden = !isMulti;
+    dlAllPuzzlesBtn.textContent = `下载全部 ${pageCount} 页题目`;
+
+    dlAnswerBtn.hidden = !includeAnswerSheet;
+    dlAnswerBtn.textContent = isMulti ? '下载本页答案' : '下载答案 PNG';
+    dlAllAnswersBtn.hidden = !(includeAnswerSheet && isMulti);
+    dlAllAnswersBtn.textContent = `下载全部 ${pageCount} 页答案`;
   }
 
   function regenerate() {
     statusBadge.textContent = '生成中…';
-    const next = [];
-    for (let i = 0; i < countPerPage; i++) {
-      next.push(generatePuzzle(size, difficulty));
+    const nextPages = [];
+    for (let p = 0; p < pageCount; p++) {
+      const items = [];
+      for (let i = 0; i < countPerPage; i++) {
+        items.push(generatePuzzle(size, difficulty));
+      }
+      nextPages.push(items);
     }
-    puzzles = next;
-    renderSheetsOnly();
-    statusBadge.textContent = `${size}×${size} · ${DIFFICULTY_META[difficulty].label} · ${countPerPage} 题`;
+    pagesPuzzles = nextPages;
+    currentPage = 0;
+    renderAllCanvases();
+    renderVisiblePage();
+    statusBadge.textContent = `${size}×${size} · ${DIFFICULTY_META[difficulty].label} · ${countPerPage} 题 × ${pageCount} 页`;
+  }
+
+  function batchDownload(canvases, suffix) {
+    canvases.forEach((canvas, idx) => {
+      window.setTimeout(() => {
+        downloadCanvasPng(
+          canvas,
+          `sudoku-${size}x${size}-${difficulty}-p${idx + 1}${suffix}.png`
+        );
+      }, idx * 180);
+    });
   }
 
   sizeEl.addEventListener('change', () => {
@@ -158,38 +238,78 @@ export function mountDownloadView(container, getSettings) {
     regenerate();
   });
 
+  pagesEl.addEventListener('change', () => {
+    pageCount = Math.max(1, Number(pagesEl.value) || 1);
+    regenerate();
+  });
+
   answerToggleEl.addEventListener('change', () => {
     includeAnswerSheet = answerToggleEl.checked;
-    renderSheetsOnly();
+    renderAllCanvases();
+    renderVisiblePage();
+  });
+
+  prevPageBtn.addEventListener('click', () => {
+    if (currentPage > 0) {
+      currentPage--;
+      renderVisiblePage();
+    }
+  });
+
+  nextPageBtn.addEventListener('click', () => {
+    if (currentPage < pageCount - 1) {
+      currentPage++;
+      renderVisiblePage();
+    }
   });
 
   regenBtn.addEventListener('click', regenerate);
 
   dlPuzzleBtn.addEventListener('click', () => {
-    if (!puzzleCanvas) return;
-    downloadCanvasPng(puzzleCanvas, `sudoku-${size}x${size}-${difficulty}-${countPerPage}p.png`);
+    const canvas = puzzleCanvases[currentPage];
+    if (!canvas) return;
+    downloadCanvasPng(
+      canvas,
+      `sudoku-${size}x${size}-${difficulty}-p${currentPage + 1}.png`
+    );
+  });
+
+  dlAllPuzzlesBtn.addEventListener('click', () => {
+    batchDownload(puzzleCanvases, '');
   });
 
   dlAnswerBtn.addEventListener('click', () => {
-    if (!answerCanvas) return;
-    downloadCanvasPng(answerCanvas, `sudoku-${size}x${size}-${difficulty}-${countPerPage}p-answer.png`);
+    const canvas = answerCanvases[currentPage];
+    if (!canvas) return;
+    downloadCanvasPng(
+      canvas,
+      `sudoku-${size}x${size}-${difficulty}-p${currentPage + 1}-answer.png`
+    );
+  });
+
+  dlAllAnswersBtn.addEventListener('click', () => {
+    batchDownload(answerCanvases, '-answer');
   });
 
   printBtn.addEventListener('click', () => {
     const printArea = document.getElementById('printArea');
-    if (!printArea || !puzzleCanvas) return;
+    if (!printArea || puzzleCanvases.length === 0) return;
     printArea.innerHTML = '';
 
-    const pPage = document.createElement('img');
-    pPage.src = puzzleCanvas.toDataURL('image/png');
-    pPage.className = 'print-sheet-img';
-    printArea.appendChild(pPage);
+    puzzleCanvases.forEach((canvas) => {
+      const img = document.createElement('img');
+      img.src = canvas.toDataURL('image/png');
+      img.className = 'print-sheet-img';
+      printArea.appendChild(img);
+    });
 
-    if (includeAnswerSheet && answerCanvas) {
-      const aPage = document.createElement('img');
-      aPage.src = answerCanvas.toDataURL('image/png');
-      aPage.className = 'print-sheet-img';
-      printArea.appendChild(aPage);
+    if (includeAnswerSheet && answerCanvases.length > 0) {
+      answerCanvases.forEach((canvas) => {
+        const img = document.createElement('img');
+        img.src = canvas.toDataURL('image/png');
+        img.className = 'print-sheet-img';
+        printArea.appendChild(img);
+      });
     }
 
     window.print();
@@ -199,7 +319,8 @@ export function mountDownloadView(container, getSettings) {
 
   return {
     refreshFromSettings: () => {
-      renderSheetsOnly();
+      renderAllCanvases();
+      renderVisiblePage();
     },
   };
 }

@@ -19,8 +19,8 @@ export function renderSheetCanvas(puzzles, options) {
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, width, height);
 
-  const marginX = 44;
-  const topY = 34;
+  const marginX = 48;
+  const topY = 36;
 
   ctx.fillStyle = '#111827';
   ctx.font = 'bold 32px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
@@ -44,24 +44,28 @@ export function renderSheetCanvas(puzzles, options) {
 
   const cols = options.countPerPage === 4 ? 2 : 3;
   const rows = cols;
-  const gridTop = topY + 62;
-  const footerReserve = 40;
+  const gridTop = topY + 66;
+  const footerReserve = 48;
   const availableW = width - marginX * 2;
   const availableH = height - gridTop - footerReserve;
 
-  // 紧凑间距：大幅缩小中间空白，放大数独盘面
-  const gapX = cols === 2 ? 36 : 22;
-  const gapY = cols === 2 ? 28 : 20;
+  // 横向拉开适度空隙，纵向将剩余空间均匀分配为行间距，消除上下大片空白
+  const gapX = cols === 2 ? 52 : 34;
   const headerH = cols === 2 ? 34 : 30;
+  const minGapY = cols === 2 ? 64 : 46;
 
   const cellBlockW = (availableW - gapX * (cols - 1)) / cols;
-  const cellBlockH = (availableH - gapY * (rows - 1)) / rows;
+  const cellBlockH = (availableH - minGapY * (rows - 1)) / rows;
   const boardSize = Math.floor(Math.min(cellBlockW, cellBlockH - headerH));
 
+  const freeH = Math.max(0, availableH - rows * (boardSize + headerH));
+  const topPad = Math.min(24, Math.max(10, Math.round(freeH * 0.12)));
+  const gapY = rows > 1 ? Math.max(minGapY, Math.round((freeH - topPad * 2) / (rows - 1))) : 0;
+
   const totalGridW = cols * boardSize + (cols - 1) * gapX;
-  const totalGridH = rows * (boardSize + headerH) + (rows - 1) * gapY;
   const startX = Math.round((width - totalGridW) / 2);
-  const startY = gridTop + Math.round((availableH - totalGridH) / 2);
+  const startY = gridTop + topPad;
+  const startQuestionIndex = options.startQuestionIndex ?? 1;
 
   puzzles.slice(0, options.countPerPage).forEach((item, index) => {
     const r = Math.floor(index / cols);
@@ -72,7 +76,7 @@ export function renderSheetCanvas(puzzles, options) {
     drawSingleBoard(
       ctx,
       item,
-      index + 1,
+      startQuestionIndex + index,
       blockX,
       blockY,
       boardSize,
@@ -85,10 +89,12 @@ export function renderSheetCanvas(puzzles, options) {
   ctx.font = '15px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
   ctx.textAlign = 'center';
   const modeLabel = options.isAnswerSheet ? '答案页' : '练习页';
+  const pageIndex = options.pageIndex ?? 1;
+  const totalPages = options.totalPages ?? 1;
   ctx.fillText(
-    `第 1 页 · ${modeLabel} · 共 ${Math.min(puzzles.length, options.countPerPage)} 题`,
+    `第 ${pageIndex} / ${totalPages} 页 · ${modeLabel} · 本页 ${Math.min(puzzles.length, options.countPerPage)} 题`,
     width / 2,
-    height - 16
+    height - 18
   );
   ctx.textAlign = 'left';
 
